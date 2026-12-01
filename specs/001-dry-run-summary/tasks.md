@@ -112,6 +112,7 @@ These tests guard behaviour built in earlier phases, so they are expected to pas
 - [ ] T028 [P] Add `.github/workflows/ci.yml` as reviewed by the DevOps Engineer: run on pull requests, `permissions: contents: read`, actions pinned by commit SHA, no secrets, a Python version satisfying 3.12 or later (chosen in DevOps review), install with `pip install --require-hashes -r requirements-dev.txt`, then the three required checks (plan, CI/CD and Infrastructure)
 - [ ] T029 [P] Run every scenario in `specs/001-dry-run-summary/quickstart.md` and update its Status line and any command that differs from the delivered behaviour
 - [ ] T030 Record the exact commands and local results in the draft PR description, report CI results separately, state the evidence limits from `specs/001-dry-run-summary/plan.md`, and keep the PR as a draft
+- [ ] T031 [P] Add to `README.md` how to run the dry run and `--summary` (linking the contract), the required checks, and the rollback steps from `specs/001-dry-run-summary/plan.md`, CI/CD and Infrastructure (callers stop passing `--summary`, then revert the summary commits). Do this before T030
 
 ---
 
@@ -140,7 +141,7 @@ flowchart LR
 | US1 tests | T013, T014, T015 |
 | US2 tests | T019, T020 (T021 edits the same file as T020, so it follows) |
 | US3 tests | T025, T026 |
-| Polish | T028, T029 |
+| Polish | T028, T029, T031 |
 
 ## Implementation Strategy
 

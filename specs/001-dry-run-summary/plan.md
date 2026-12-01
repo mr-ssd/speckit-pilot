@@ -61,7 +61,7 @@ The constitution (v0.1.0-draft) is **not ratified**; it is applied here as guida
 | II. Spec Before Code | Spec is clarified; no code until the plan is approved; requirements are traced below and to tasks later | Pass | Pass |
 | III. Quality and Testing | Tests for every acceptance scenario; deterministic local fixtures; lint, format, and full test commands in [quickstart.md](./quickstart.md); two reviewable slices | Pass | Pass |
 | IV. Defensive Security | No secrets (synthetic markers only); one justified development dependency, pinned; input treated as untrusted; threat model assigned to the Security Engineer | Pass | Pass; threat model added, proposed changes P1–P8 open |
-| V. CI-Owned Releases | No release or deployment. The repository has no CI workflow, so a checks-only workflow is proposed for DevOps review | Pass | Pass, DevOps review pending |
+| V. CI-Owned Releases | No release or deployment. The repository has no CI workflow, so a checks-only workflow is proposed for DevOps review | Pass | Pass; DevOps review added, proposed changes O1–O5 open |
 
 The maintainer's current scope for SMIT-2 is Planning only. This plan does not authorize implementation.
 
@@ -138,7 +138,51 @@ No external services or integrations.
 
 ## CI/CD and Infrastructure
 
-Proposed for DevOps review: one GitHub Actions workflow running the lint, format, and test commands on pull requests, with read-only token permissions, actions pinned by commit SHA, and no secrets. No containers, Kubernetes, Ansible, or cloud resources; no release pipeline.
+**Reviewed**: 2026-12-01 by the DevOps Engineer against the plan and tasks at commit `687ffa3`. Design review only: no workflow exists and nothing has run in CI. Proposed changes (O1–O5) are **not applied** to existing tasks and need the maintainer's decision at Plan Approval.
+
+One checks-only GitHub Actions workflow. No containers, Kubernetes, Ansible, Terraform, or cloud resources; no environments, secrets, packaging, release, or deployment pipeline.
+
+### Repository state
+
+Read from the GitHub API on 2026-12-01: public repository; Actions enabled with all actions allowed and SHA pinning not enforced; default workflow token read-only and unable to approve pull requests; no workflows; `main` has no branch protection or ruleset.
+
+### Recommended workflow (`.github/workflows/ci.yml`)
+
+| Setting | Value |
+|---|---|
+| Scope | Part of this feature: Constitution V makes CI the source of truth for checks |
+| Triggers | `pull_request`, and `push` to `main`. Never `pull_request_target` or `workflow_run`. No path filters |
+| Permissions | Top level `contents: read` only |
+| Runner | `ubuntu-24.04` (GitHub-hosted), `timeout-minutes: 10` |
+| Concurrency | One run per workflow and ref; cancel superseded pull request runs only |
+| Python | Matrix `3.12` (declared minimum) and `3.14` (used to write this plan), `fail-fast: false`; print `python --version`. Patch versions float |
+| `actions/checkout` | `3d3c42e5aac5ba805825da76410c181273ba90b1` (`v7.0.1`), `persist-credentials: false` |
+| `actions/setup-python` | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (`v7.1.0`), no dependency cache |
+| Environment | `PYTHONDONTWRITEBYTECODE: "1"`; no secrets or variables |
+| Install | `python -m pip install -r requirements-dev.txt`, with `--require-hashes` and `--only-binary :all:` written in that file so local and CI installs match |
+| Steps | `ruff check .`, `ruff format --check .`, `python -m unittest discover -s tests -v` |
+
+The SHAs are the latest releases on the review date; confirm each still matches its tag when implementing.
+
+### Proposed changes (not applied)
+
+| ID | Change | Owning step | Relates to |
+|---|---|---|---|
+| O1 | Put CI in scope with the settings above; update T028 and the Python version in Technical Context | plan, then tasks | U4, CHK028 |
+| O2 | Run T028 in Phase 2, after T009 and T010 and before T011 and T012, so the baseline and every later stage get CI results. It cannot pass before tests exist | tasks | U4 |
+| O3 | Adopt P6, with two adjustments: allow `push` to `main` beside `pull_request`, and put the two `pip` options in `requirements-dev.txt` (T002) | plan, then tasks | P6 |
+| O4 | Create every committed fixture and golden case added by P1, P2, P3, or P5 in T004 and T005, before the T012 freeze; later look-alike cases use temporary files. Otherwise T027's empty-diff check fails or T025 lacks golden files | tasks | P1–P3, P5 |
+| O5 | Subprocess tests start `sys.executable`, not `python3`, so the matrix version is the one tested; one test sets `PYTHONIOENCODING=ascii` with non-ASCII input to prove UTF-8 output; non-ASCII printable fixtures use long-established characters, because `str.isprintable` follows each Python version's Unicode tables | tasks (T006) | U3 |
+
+### Configuration, observability, rollback, and release readiness
+
+- **Configuration**: none for the tool. `--summary` is the only switch (D2).
+- **Observability**: exit status, stderr, and CI job logs. No telemetry or log storage.
+- **Migration**: none; nothing is persisted and the flag is off by default.
+- **Rollback**: revert the summary commits; the baseline and its golden files stay. Callers must stop passing `--summary` first or they get exit `2` with no output. T027's recorded SHA and the quickstart's `git log` check do not survive a squash merge, so merge the implementation with a merge commit, or accept that this evidence exists only in the pull request.
+- **Pull request** (U6): recommend merging the planning documents (PR #3) and implementing in a new draft pull request, so code review and rollback are separate from planning. Both merges are the maintainer's.
+- **Merge gate**: without branch protection CI results are advisory. After the first run, the maintainer may require both matrix jobs on `main` and enforce SHA pinning in repository settings; agents change neither.
+- **Maintenance**: nothing updates the pinned actions or `ruff` automatically. Update them by reviewed pull request; automated update tooling is out of scope.
 
 ## Threat Model
 
@@ -268,7 +312,7 @@ tests/
 └── test_safety.py
 pyproject.toml           # lint and format settings
 requirements-dev.txt     # pinned development dependency
-.github/workflows/ci.yml # proposed, pending DevOps review
+.github/workflows/ci.yml # reviewed by DevOps; see CI/CD and Infrastructure
 ```
 
 **Structure Decision**: A single flat package with no build or install step, run as `python3 -m configweaver`.
